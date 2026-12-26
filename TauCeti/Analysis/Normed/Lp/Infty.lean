@@ -15,7 +15,8 @@ The Banach space `TauCeti.BoundedFn ι` of bounded real functions on `ι` with t
 Mathlib's `lp (fun _ : ι ↦ ℝ) ∞`. Adding `c • 1` to such a function raises each of its values by
 the constant `c` (`lp.infty_coeFn_add_smul_one`). The absolute value of each value is at most the
 sup norm (`lp.infty_abs_apply_le_norm`), so the values are bounded above
-(`lp.infty_bddAbove_range`). A separable subset of `TauCeti.BoundedFn T` is normed by countably
+(`lp.infty_bddAbove_range`). On a finite index type the sup norm is the norm of the vector of
+values (`lp.infty_norm_coeFn`). A separable subset of `TauCeti.BoundedFn T` is normed by countably
 many coordinates (`TauCeti.BoundedFn.exists_countable_norm_sub_le_of_isSeparable`): on it the
 supremum norm of a difference is the supremum of `|z t - w t|` over a fixed countable set of
 coordinates, and the extended norm of each element is the supremum of `‖z t‖ₑ` over such a set
@@ -72,6 +73,13 @@ theorem infty_coeFn_add_smul_one (v : lp (fun _ : ι ↦ ℝ) ∞) (c : ℝ) :
 /-- The absolute value of each value of a bounded real function is at most its sup norm. -/
 theorem infty_abs_apply_le_norm (v : lp (fun _ : ι ↦ ℝ) ∞) (i : ι) : |v i| ≤ ‖v‖ :=
   (Real.norm_eq_abs _).symm.trans_le (lp.norm_apply_le_norm ENNReal.top_ne_zero v i)
+
+/-- On a finite index type, the sup norm of a bounded real function is its norm as a vector of
+`ι → ℝ`. -/
+theorem infty_norm_coeFn [Fintype ι] (v : lp (fun _ : ι ↦ ℝ) ∞) : ‖(v : ι → ℝ)‖ = ‖v‖ :=
+  le_antisymm ((pi_norm_le_iff_of_nonneg (norm_nonneg _)).2 fun i ↦
+    lp.norm_apply_le_norm ENNReal.top_ne_zero v i)
+    (lp.norm_le_of_forall_le (norm_nonneg _) (norm_le_pi_norm (v : ι → ℝ)))
 
 /-- The values of a bounded real function are bounded above. -/
 theorem infty_bddAbove_range (v : lp (fun _ : ι ↦ ℝ) ∞) : BddAbove (Set.range (v : ι → ℝ)) :=

@@ -6,7 +6,6 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.MeasureTheory.Integral.Kernel.Volterra.Basic
-import Mathlib.Analysis.Calculus.Deriv.Prod
 import Mathlib.Analysis.Calculus.Deriv.Shift
 import Mathlib.Analysis.Calculus.TangentCone.Prod
 import TauCeti.Analysis.Calculus.ContDiff.Uncurry
@@ -125,52 +124,34 @@ theorem _root_.ContDiffOn.integral_volterra_mul_volterra {n : ℕ∞} {A B : ℝ
   · exact contDiffOn_volterraTriangle_of_nonpos hT
   have hD := uniqueDiffOn_volterraTriangle hT.ne'
   -- Rescale `[s, t]` to `[0, 1]`.
-  have hmem (q : (ℝ × ℝ) × ℝ) (hq : q ∈ volterraTriangle T ×ˢ Icc (0 : ℝ) 1) :
-      (q.1.1, q.1.2 + q.2 * (q.1.1 - q.1.2)) ∈ volterraTriangle T ∧
-        (q.1.2 + q.2 * (q.1.1 - q.1.2), q.1.2) ∈ volterraTriangle T := by
-    obtain ⟨h0, hst, htT⟩ := mem_volterraTriangle.1 hq.1
-    have h1 := mul_nonneg hq.2.1 (sub_nonneg.2 hst)
-    have h2 := mul_le_of_le_one_left (sub_nonneg.2 hst) hq.2.2
-    simp only [mem_volterraTriangle]
-    exact ⟨⟨by linarith, by linarith, htT⟩, h0, by linarith, by linarith⟩
   have hF : ContDiffOn ℝ n (fun q : (ℝ × ℝ) × ℝ ↦ (q.1.1 - q.1.2) *
-      (A q.1.1 (q.1.2 + q.2 * (q.1.1 - q.1.2)) * B (q.1.2 + q.2 * (q.1.1 - q.1.2)) q.1.2))
+      (A q.1.1 (q.1.2 + (q.1.1 - q.1.2) * q.2) * B (q.1.2 + (q.1.1 - q.1.2) * q.2) q.1.2))
       (volterraTriangle T ×ˢ Icc (0 : ℝ) 1) := by
     refine (by fun_prop : ContDiff ℝ n fun q : (ℝ × ℝ) × ℝ ↦ q.1.1 - q.1.2).contDiffOn.mul
       (ContDiffOn.mul ?_ ?_)
-    · exact hA.comp (f := fun q : (ℝ × ℝ) × ℝ ↦ (q.1.1, q.1.2 + q.2 * (q.1.1 - q.1.2)))
-        (by fun_prop) fun q hq ↦ (hmem q hq).1
-    · exact hB.comp (f := fun q : (ℝ × ℝ) × ℝ ↦ (q.1.2 + q.2 * (q.1.1 - q.1.2), q.1.2))
-        (by fun_prop) fun q hq ↦ (hmem q hq).2
+    · exact hA.comp (f := fun q : (ℝ × ℝ) × ℝ ↦ (q.1.1, q.1.2 + (q.1.1 - q.1.2) * q.2))
+        (by fun_prop) fun q hq ↦ mem_volterraTriangle_fst_add hq.1 hq.2
+    · exact hB.comp (f := fun q : (ℝ × ℝ) × ℝ ↦ (q.1.2 + (q.1.1 - q.1.2) * q.2, q.1.2))
+        (by fun_prop) fun q hq ↦ mem_volterraTriangle_add_snd hq.1 hq.2
   refine ((convex_volterraTriangle T).contDiffOn_integral_smul_of_contDiffOn
     (μ := (volume : Measure unitInterval)) (g := fun _ ↦ (1 : ℝ)) (integrable_const 1)
     continuous_subtypeVal hD (hD.prod (uniqueDiffOn_Icc zero_lt_one)) hF
     fun p hp τ ↦ ⟨hp, τ.property⟩).congr fun p _ ↦ ?_
   simp only [one_smul]
-  rw [integral_const_mul]
-  exact intervalIntegral_eq_smul_integral_unitInterval (fun v ↦ A p.1 v * B v p.2) p.2 p.1
+  rw [integral_const_mul, intervalIntegral_eq_smul_integral_unitInterval]
+  simp only [smul_eq_mul, mul_comm (p.1 - p.2)]
 
 /-- One step of the induction for `ContDiffOn.of_volterra_resolvent_eq`: if `K` is `Cⁿ⁺¹` and its
 resolvent kernel `R` is `Cⁿ`, then the partial derivative of `R` in the first variable exists in
 the open triangle and extends to a `Cⁿ` function on the closed one. -/
-private theorem exists_contDiffOn_hasDerivAt_of_volterra_resolvent_eq (hT : 0 < T) {n : ℕ}
+private theorem exists_contDiffOn_hasDerivAt_of_volterra_resolvent_eq {n : ℕ}
     {R : ℝ → ℝ → ℝ} (hK : ContDiffOn ℝ (n + 1) (Function.uncurry K) (volterraTriangle T))
     (hR : ContDiffOn ℝ n (Function.uncurry R) (volterraTriangle T))
     (hRK : ∀ p ∈ volterraTriangle T,
       R p.1 p.2 = K p.1 p.2 + ∫ v in p.2..p.1, K p.1 v * R v p.2) :
     ∃ D : ℝ → ℝ → ℝ, ContDiffOn ℝ n (Function.uncurry D) (volterraTriangle T) ∧
       ∀ s > 0, ∀ t ∈ Ioo s T, HasDerivAt (R · s) (D t s) t := by
-  obtain ⟨K', hK', hKd⟩ := ((contDiffOn_succ_iff_hasFDerivWithinAt_of_uniqueDiffOn
-    (uniqueDiffOn_volterraTriangle hT.ne')).1 hK).2
-  let d (t s : ℝ) := K' (t, s) (1, 0)
-  have hd : ContDiffOn ℝ n (Function.uncurry d) (volterraTriangle T) :=
-    hK'.clm_apply contDiffOn_const
-  have hKt (s : ℝ) (hs : 0 < s) (t : ℝ) (ht : t ∈ Ioo s T) : HasDerivAt (K · s) (d t s) t := by
-    simpa only [Function.comp_def, Function.uncurry_def] using
-      (hKd (t, s) (mem_volterraTriangle.2 ⟨hs.le, ht.1.le, ht.2.le⟩)).comp_hasDerivAt t
-        ((hasDerivAt_id' t).prodMk (hasDerivAt_const t s))
-        (Filter.mem_of_superset (Icc_mem_nhds ht.1 ht.2) fun _ hr ↦
-          mem_volterraTriangle.2 ⟨hs.le, hr.1, hr.2⟩)
+  obtain ⟨d, hd, hKt⟩ := hK.exists_hasDerivAt_volterraTriangle
   have hKn : ContDiffOn ℝ n (Function.uncurry K) (volterraTriangle T) := hK.of_le le_self_add
   have hdiag : ContDiffOn ℝ n (fun p : ℝ × ℝ ↦ K p.1 p.1) (volterraTriangle T) :=
     hKn.comp (f := fun p : ℝ × ℝ ↦ (p.1, p.1)) (by fun_prop)
@@ -210,7 +191,7 @@ theorem _root_.ContDiffOn.of_volterra_resolvent_eq {n : ℕ∞} {R : ℝ → ℝ
   | succ m ih =>
     have hRm := ih (hK.of_le (by exact_mod_cast Nat.le_succ m))
     rw [Nat.cast_succ] at hK ⊢
-    obtain ⟨D₁, hD₁, hRt⟩ := exists_contDiffOn_hasDerivAt_of_volterra_resolvent_eq hT hK hRm hRK
+    obtain ⟨D₁, hD₁, hRt⟩ := exists_contDiffOn_hasDerivAt_of_volterra_resolvent_eq hK hRm hRK
     -- The reflection `(t, s) ↦ (T - s, T - t)` of the triangle exchanges the two variables and
     -- the two resolvent equations, so the partial derivative in `s` is the first case again.
     have hrefl : MapsTo (fun p : ℝ × ℝ ↦ (T - p.2, T - p.1)) (volterraTriangle T)
@@ -221,7 +202,7 @@ theorem _root_.ContDiffOn.of_volterra_resolvent_eq {n : ℕ∞} {R : ℝ → ℝ
         (hF : ContDiffOn ℝ k (Function.uncurry F) (volterraTriangle T)) :
         ContDiffOn ℝ k (Function.uncurry fun t s ↦ F (T - s) (T - t)) (volterraTriangle T) :=
       hF.comp (f := fun p : ℝ × ℝ ↦ (T - p.2, T - p.1)) (by fun_prop) hrefl
-    obtain ⟨D₂, hD₂, hRs⟩ := exists_contDiffOn_hasDerivAt_of_volterra_resolvent_eq hT
+    obtain ⟨D₂, hD₂, hRs⟩ := exists_contDiffOn_hasDerivAt_of_volterra_resolvent_eq
       (K := fun t s ↦ K (T - s) (T - t)) (R := fun t s ↦ R (T - s) (T - t))
       (hsmooth (k := m + 1) hK) (hsmooth hRm) fun p hp ↦ by
         rw [volterra_resolvent_eq_integral_mul hK.continuousOn hR hRK (hrefl hp),

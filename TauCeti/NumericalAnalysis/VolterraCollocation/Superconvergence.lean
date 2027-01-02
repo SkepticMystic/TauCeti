@@ -12,7 +12,6 @@ import TauCeti.Algebra.BigOperators.Fin
 import TauCeti.Algebra.Polynomial.OfFn
 import TauCeti.Analysis.Calculus.Taylor.Directional
 import TauCeti.Analysis.Polynomial.CoeffBound
-import TauCeti.Data.Finset.Basic
 import TauCeti.MeasureTheory.Integral.IntervalIntegral.Partition
 import TauCeti.MeasureTheory.Integral.Kernel.Volterra.ContDiff
 import TauCeti.Order.Fin.Basic
@@ -240,6 +239,14 @@ private theorem mem_triangle (x : CollocationCell T D c K g) {r v : ℝ} (hr : r
     (hv : v ∈ Icc 0 (x.a + r)) : (x.a + r, v) ∈ volterraTriangle T :=
   mem_volterraTriangle.2 ⟨hv.1, hv.2, by linarith [hr.2, x.add_le, x.le_T]⟩
 
+/-- For `t = a + r` in the cell, the slice `K(t, ·)` of the kernel is continuous on `[0, t]`. -/
+private theorem continuousOn_slice (x : CollocationCell T D c K g)
+    (hK : ContinuousOn (Function.uncurry K) (volterraTriangle T)) {r : ℝ} (hr : r ∈ Icc 0 x.w) :
+    ContinuousOn (K (x.a + r)) (Icc 0 (x.a + r)) := by
+  have h0 := add_nonneg x.a_nonneg hr.1
+  rw [← uIcc_of_le h0]
+  exact hK.uncurry_left_volterraTriangle ⟨h0, by linarith [hr.2, x.add_le, x.le_T]⟩
+
 /-- Integrals over `[0, a]` of a bounded function against `u` are bounded. -/
 private theorem abs_integral_mul_le (x : CollocationCell T D c K g) {φ : ℝ → ℝ} {A : ℝ}
     (hφ : ∀ v ∈ Icc 0 x.a, |φ v| ≤ A) : |∫ v in (0 : ℝ)..x.a, φ v * x.u v| ≤ A * D := by
@@ -281,9 +288,9 @@ private theorem hasUniformExpansion_history
     (hdc k).comp (by fun_prop) fun v hv ↦ hmem x hv
   refine ⟨M * D, fun x k ↦ ∫ v in (0 : ℝ)..x.a, d k (x.a, v) * x.u v,
     fun x k ↦ x.abs_integral_mul_le fun v hv ↦ hdM k _ (hmem x hv), fun x r hr ↦ ?_⟩
-  have hKr : ContinuousOn (fun v ↦ K (x.a + r) v) (Icc 0 x.a) :=
-    hK.continuousOn.comp (f := fun v ↦ (x.a + r, v)) (by fun_prop) fun v hv ↦
-      x.mem_triangle hr ⟨hv.1, by linarith [hv.2, hr.1]⟩
+  have hKr : ContinuousOn (K (x.a + r)) (Icc 0 x.a) :=
+    (x.continuousOn_slice hK.continuousOn hr).mono
+      (Icc_subset_Icc_right (le_add_of_nonneg_right hr.1))
   have hsum : (∫ v in (0 : ℝ)..x.a, K (x.a + r) v * x.u v) -
       ∑ k ∈ Finset.range n, (∫ v in (0 : ℝ)..x.a, d k (x.a, v) * x.u v) * r ^ k =
       ∫ v in (0 : ℝ)..x.a, (K (x.a + r) v - ∑ k ∈ Finset.range n, r ^ k * d k (x.a, v)) *
@@ -340,10 +347,9 @@ private theorem iterate_eq (hK : ContinuousOn (Function.uncurry K) (volterraTria
     (x : CollocationCell T D c K g) {r : ℝ} (hr : r ∈ Icc 0 x.w) :
     x.iterate r = (g (x.a + r) + ∫ v in (0 : ℝ)..x.a, K (x.a + r) v * x.u v) +
       ∑ k ∈ Finset.range m, x.p.coeff k * x.moment k r := by
-  have hKr : ContinuousOn (fun v ↦ K (x.a + r) v) (uIcc x.a (x.a + r)) := by
-    rw [uIcc_of_le (by linarith [hr.1])]
-    exact hK.comp (f := fun v ↦ (x.a + r, v)) (by fun_prop) fun v hv ↦
-      x.mem_triangle hr ⟨x.a_nonneg.trans hv.1, hv.2⟩
+  have hKr : ContinuousOn (K (x.a + r)) (uIcc x.a (x.a + r)) := by
+    rw [uIcc_of_le (le_add_of_nonneg_right hr.1)]
+    exact (x.continuousOn_slice hK hr).mono (Icc_subset_Icc_left x.a_nonneg)
   simp only [iterate, moment, eval_eq_sum_range' x.natDegree_lt, Finset.mul_sum,
     mul_left_comm (K _ _)]
   have hint (k : ℕ) : IntervalIntegrable
@@ -534,22 +540,10 @@ section Mesh
 variable {N m : ℕ} {T h : ℝ} {t : Fin (N + 1) → ℝ} {c : Fin m → ℝ} {K : ℝ → ℝ → ℝ} {g y : ℝ → ℝ}
   {p : Fin N → ℝ[X]}
 
-/-- Polynomials on the cells of a mesh are the restrictions of one integrable function. -/
-private theorem exists_intervalIntegrable_eq_eval (ht : StrictMono t) (p : Fin N → ℝ[X]) :
-    ∃ u : ℝ → ℝ, (∀ a b, IntervalIntegrable u volume a b) ∧
-      ∀ k, ∀ s ∈ Ioo (t k.castSucc) (t k.succ), u s = (p k).eval s := by
-  refine ⟨fun s ↦ ∑ k, (Ioo (t k.castSucc) (t k.succ)).indicator (fun s ↦ (p k).eval s) s,
-    fun a b ↦ ?_, fun k s hs ↦ ?_⟩
-  · simpa only [Finset.sum_fn] using IntervalIntegrable.sum Finset.univ fun k _ ↦ by
-      have := (p k).continuous.intervalIntegrable (μ := volume) a b
-      exact ⟨this.1.indicator measurableSet_Ioo, this.2.indicator measurableSet_Ioo⟩
-  · beta_reduce
-    rw [Finset.sum_eq_single k (fun j _ hj ↦ indicator_of_notMem (fun hs' ↦ hj ?_) _)
-      fun h ↦ (h (Finset.mem_univ k)).elim, indicator_of_mem hs]
-    -- Two open cells with a common point are equal.
-    have h1 := Fin.castSucc_lt_succ_iff.1 (ht.lt_iff_lt.1 (hs.1.trans hs'.2))
-    have h2 := Fin.castSucc_lt_succ_iff.1 (ht.lt_iff_lt.1 (hs'.1.trans hs.2))
-    exact le_antisymm h2 h1
+/-- A sum over the cells up to `n`, with the last term split off. -/
+private theorem sum_filter_le_eq_add (n : Fin N) (f : Fin N → ℝ) :
+    ∑ k ∈ Finset.univ.filter (· ≤ n), f k = ∑ k ∈ Finset.univ.filter (· < n), f k + f n := by
+  rw [Finset.filter_ge_eq_Iic, Finset.filter_gt_eq_Iio, Finset.sum_Iio_add_eq_sum_Iic]
 
 /-- An integral over `[0, b]`, with `b` in the cell `i`, of a function given cell by cell. -/
 private theorem integral_eq_sum_add_of_eqOn (ht : IsVolterraMesh T h t) {i : Fin N} {b : ℝ}
@@ -578,10 +572,7 @@ private theorem integral_eq_sum_of_eqOn (ht : IsVolterraMesh T h t) (n : Fin N) 
     ∫ s in (0 : ℝ)..t n.succ, f s = ∑ k ∈ Finset.univ.filter (· ≤ n),
       ∫ s in t k.castSucc..t k.succ, F k s := by
   rw [integral_eq_sum_add_of_eqOn ht (right_mem_Icc.2 (sub_pos.1 (ht.sub_pos n)).le) hf
-    fun k hk s hs _ ↦ hF k hk s hs, add_comm,
-    show Finset.univ.filter (· ≤ n) = insert n (Finset.univ.filter (· < n)) from
-      Finset.filter_le_eq_insert_filter_lt (o := id) Function.injective_id n,
-    Finset.sum_insert (by simp)]
+    fun k hk s hs _ ↦ hF k hk s hs, sum_filter_le_eq_add]
 
 /-- On the closed cell `k`, the Volterra integral of a function `u` that agrees with the
 collocation solution in the open cells, as in the collocation equations. -/
@@ -596,10 +587,8 @@ private theorem integral_mul_eq_sum_add (ht : IsVolterraMesh T h t)
           ∫ v in t k.castSucc..s, K s v * (p k).eval v := by
   have hs0 := (ht.nonneg _).trans hs.1
   have hint : IntervalIntegrable (fun v ↦ K s v * u v) volume 0 s := by
-    refine (hu 0 s).continuousOn_mul ?_
-    rw [uIcc_of_le hs0]
-    exact hK.comp (f := fun v ↦ (s, v)) (by fun_prop) fun v hv ↦
-      mem_volterraTriangle.2 ⟨hv.1, hv.2, hs.2.trans (ht.le _)⟩
+    exact (hu 0 s).continuousOn_mul
+      (hK.uncurry_left_volterraTriangle ⟨hs0, hs.2.trans (ht.le _)⟩)
   exact ⟨hint, integral_eq_sum_add_of_eqOn ht hs hint fun l _ v hv _ ↦ by rw [hup l v hv]⟩
 
 /-- The Volterra integral of `integral_mul_eq_sum_add`, split at the left end of the cell `k`. -/
@@ -702,11 +691,9 @@ private theorem sub_iterate_eq_neg_sum_integral (ht : IsVolterraMesh T h t)
   have he : IntervalIntegrable (fun s ↦ u s - y s) volume 0 (t n.succ) :=
     (hu 0 _).sub ((hy.mono (Icc_subset_Icc_right hτ.2)).intervalIntegrable_of_Icc hτ.1)
   have hRint : IntervalIntegrable (fun s ↦ R (t n.succ) s *
-      ((u s - y s) - ∫ v in (0 : ℝ)..s, K s v * (u v - y v))) volume 0 (t n.succ) := by
-    refine (he.sub (intervalIntegrable_integral_volterra_mul hK hτ he)).continuousOn_mul ?_
-    rw [uIcc_of_le hτ.1]
-    exact hR.comp (f := fun s ↦ (t n.succ, s)) (by fun_prop) fun s hs ↦
-      mem_volterraTriangle.2 ⟨hs.1, hs.2, hτ.2⟩
+      ((u s - y s) - ∫ v in (0 : ℝ)..s, K s v * (u v - y v))) volume 0 (t n.succ) :=
+    (he.sub (hK.intervalIntegrable_integral_volterra_mul hτ he)).continuousOn_mul
+      (hR.uncurry_left_volterraTriangle hτ)
   -- Both sums are integrals over `[0, t n.succ]` of functions of `u`.
   have hsumK := integral_eq_sum_of_eqOn ht n (F := fun k s ↦ K (t n.succ) s * (p k).eval s)
     (hKu n hn) fun k _ s hs ↦ by rw [hup k s hs]
@@ -816,7 +803,8 @@ theorem volterraCollocation_nodal_error_le {κ : ℕ} (hc : Function.Injective c
     calc |(p k).eval s| ≤ |y s| + |(p k).eval s - y s| := by
           simpa using abs_add_le (y s) ((p k).eval s - y s)
       _ ≤ _ := add_le_add hys (herr.trans hhm)
-  obtain ⟨u, hu, hup⟩ := exists_intervalIntegrable_eq_eval ht.strictMono p
+  obtain ⟨u, hu, hup⟩ := ht.strictMono.monotone.exists_intervalIntegrable_eqOn_Ioo
+    (μ := volume) fun k ↦ (p k).continuous.intervalIntegrable _ _
   have hnodal (n : Fin N) := abs_sub_iterate_le ht hp hc01 hK.continuousOn hR hRK hy heq hD hu hup
     hM0 hM n
   refine ⟨hnodal, ?_⟩
@@ -825,10 +813,7 @@ theorem volterraCollocation_nodal_error_le {κ : ℕ} (hc : Function.Injective c
   have h := (isVolterraCollocation_iff.1 hp).2 n j
   rw [hj, one_mul, add_sub_cancel, add_assoc] at h
   rw [h]
-  convert hnodal n using 4
-  rw [show Finset.univ.filter (· ≤ n) = insert n (Finset.univ.filter (· < n)) from
-    Finset.filter_le_eq_insert_filter_lt (o := id) Function.injective_id n,
-    Finset.sum_insert (by simp), add_comm]
+  simpa only [sum_filter_le_eq_add] using hnodal n
 
 end Mesh
 

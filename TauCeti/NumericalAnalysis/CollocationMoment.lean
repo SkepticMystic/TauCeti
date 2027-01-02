@@ -31,17 +31,20 @@ The vanishing moments are what makes the integral over a cell `[a, b]` of a func
 the collocation points `a + cⱼ (b - a)` small. For distinct parameters, `J(ν) = 0` for all `ν < κ`
 exactly when every polynomial of degree less than `m + κ` that vanishes at these points has
 integral zero over `[a, b]`: in the coordinate of `[0, 1]` this is Jacobi's theorem on the
-interpolatory quadrature rule at the parameters. If moreover the parameters lie in `[0, 1]`,
-approximating a function `F` of class `C^(m + κ)` on `[a, b]` by a polynomial of degree less
-than `m + κ`, and correcting that polynomial by its interpolant at the collocation points, which
-is small because `F` vanishes there, gives
-`|∫ₐᵇ F| ≤ (1 + m Λ) M (b - a)^(m + κ + 1) / (m + κ)!`, where `M` bounds `|F^(m + κ)|` on `[a, b]`
-and `Λ` is the Lebesgue constant of the parameters on `[0, 1]`. This per-cell bound gives the
-nodal superconvergence of Volterra collocation (`TauCeti.volterraCollocation_nodal_error_le`): the
-error of the iterated collocation solution at a mesh point is the integral of a function that
-vanishes at the collocation points of every cell of a mesh of width at most `h`. That function has
-polynomial approximations of order `m + κ` on the cells, uniformly in the mesh, and summing the
-bounds, each `O(h^(m + κ))` times the width of the cell, gives `O(h^(m + κ))`.
+interpolatory quadrature rule at the parameters. Let moreover the parameters lie in `[0, 1]`, and
+let `F` vanish at the collocation points and lie within `ε` of a polynomial of degree less than
+`m + κ` on `[a, b]`, `a ≤ b`. Correcting that polynomial by its interpolant at the collocation
+points, which is small because `F` vanishes there, gives `|∫ₐᵇ F| ≤ (1 + m Λ) ε (b - a)`, where `Λ`
+is the Lebesgue constant of the parameters on `[0, 1]`. For `F` of class `C^(m + κ)` with
+`|F^(m + κ)| ≤ M` on `[a, b]`, Lagrange interpolation gives such a polynomial, and the bound becomes
+`|∫ₐᵇ F| ≤ (1 + m Λ) M (b - a)^(m + κ + 1) / (m + κ)!`.
+
+The bound in terms of `ε` gives the nodal superconvergence of Volterra collocation
+(`TauCeti.volterraCollocation_nodal_error_le`): the error of the iterated collocation solution at a
+mesh point is the integral of a function that vanishes at the collocation points of every cell of a
+mesh of width at most `h`. That function has polynomial approximations of order `m + κ` on the
+cells, uniformly in the mesh, and summing the bounds, each `O(h^(m + κ))` times the width of the
+cell, gives `O(h^(m + κ))`.
 
 ## Main definitions
 
@@ -49,6 +52,8 @@ bounds, each `O(h^(m + κ))` times the width of the cell, gives `O(h^(m + κ))`.
 
 ## Main results
 
+* `TauCeti.collocationMoment_fin_one_of` and `TauCeti.collocationMoment_fin_two_of`: closed forms
+  of `J(ν)` for one and two parameters.
 * `TauCeti.collocationMoment_order_le`: if `J(ν) = 0` for all `ν < κ`, then `κ ≤ m`, and
   `κ ≤ m - 1` when `1` is a collocation parameter.
 * `TauCeti.quadrature_order_le`: an `m`-point quadrature rule that is exact on the monomials of
@@ -56,9 +61,13 @@ bounds, each `O(h^(m + κ))` times the width of the cell, gives `O(h^(m + κ))`.
 * `TauCeti.forall_integral_eval_eq_zero_iff_collocationMoment_eq_zero`: for distinct parameters,
   `J(ν) = 0` for all `ν < κ` iff every polynomial of degree less than `m + κ` vanishing at the
   collocation points of a cell `[a, b]`, `a ≠ b`, has integral zero over the cell.
-* `TauCeti.abs_integral_le_of_collocationMoment_eq_zero`: if moreover the parameters lie in
-  `[0, 1]`, a function of class `C^(m + κ)` on `[a, b]` that vanishes at the collocation points
-  has integral at most `(1 + m Λ) M (b - a)^(m + κ + 1) / (m + κ)!` in absolute value.
+* `TauCeti.abs_integral_le_of_collocationMoment_eq_zero_of_abs_sub_eval_le`: if moreover the
+  parameters lie in `[0, 1]`, a function that vanishes at the collocation points and lies within `ε`
+  of a polynomial of degree less than `m + κ` on `[a, b]`, `a ≤ b`, has integral at most
+  `(1 + m Λ) ε (b - a)` in absolute value.
+* `TauCeti.abs_integral_le_of_collocationMoment_eq_zero`: for such parameters, a function
+  of class `C^(m + κ)` on `[a, b]` that vanishes at the collocation points has integral at most
+  `(1 + m Λ) M (b - a)^(m + κ + 1) / (m + κ)!` in absolute value.
 
 ## References
 
@@ -87,6 +96,41 @@ noncomputable def collocationMoment {m : ℕ} (c : Fin m → ℝ) (ν : ℕ) : �
 theorem collocationMoment_def {m : ℕ} (c : Fin m → ℝ) (ν : ℕ) :
     collocationMoment c ν = ∫ s in (0 : ℝ)..1, s ^ ν * ∏ i, (s - c i) :=
   (rfl)
+
+/-- The orthogonality integrals of one collocation parameter: `J(ν) = 1/(ν+2) - a/(ν+1)`. -/
+theorem collocationMoment_fin_one_of (a : ℝ) (ν : ℕ) :
+    collocationMoment ![a] ν = 1 / (ν + 2) - a / (ν + 1) := by
+  have h (s : ℝ) : s ^ ν * ∏ i, (s - ![a] i) = s ^ (ν + 1) - a * s ^ ν := by
+    simp only [Finset.univ_unique, Finset.prod_singleton, Fin.default_eq_zero, Matrix.cons_val_zero]
+    ring
+  simp only [collocationMoment_def, h]
+  rw [intervalIntegral.integral_sub (by apply Continuous.intervalIntegrable; fun_prop)
+      (by apply Continuous.intervalIntegrable; fun_prop),
+    intervalIntegral.integral_const_mul, integral_pow, integral_pow]
+  push_cast
+  simp only [one_pow, ne_eq, Nat.add_eq_zero_iff, one_ne_zero, and_false, not_false_eq_true,
+    zero_pow, sub_zero]
+  ring
+
+/-- The orthogonality integrals of two collocation parameters:
+`J(ν) = 1/(ν+3) - (a+b)/(ν+2) + ab/(ν+1)`. -/
+theorem collocationMoment_fin_two_of (a b : ℝ) (ν : ℕ) :
+    collocationMoment ![a, b] ν = 1 / (ν + 3) - (a + b) / (ν + 2) + a * b / (ν + 1) := by
+  have h (s : ℝ) : s ^ ν * ∏ i, (s - ![a, b] i) =
+      s ^ (ν + 2) - (a + b) * s ^ (ν + 1) + a * b * s ^ ν := by
+    simp only [Fin.prod_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one]
+    ring
+  simp only [collocationMoment_def, h]
+  rw [intervalIntegral.integral_add (by apply Continuous.intervalIntegrable; fun_prop)
+      (by apply Continuous.intervalIntegrable; fun_prop),
+    intervalIntegral.integral_sub (by apply Continuous.intervalIntegrable; fun_prop)
+      (by apply Continuous.intervalIntegrable; fun_prop),
+    intervalIntegral.integral_const_mul, intervalIntegral.integral_const_mul, integral_pow,
+    integral_pow, integral_pow]
+  push_cast
+  simp only [one_pow, ne_eq, Nat.add_eq_zero_iff, one_ne_zero, OfNat.ofNat_ne_zero, and_false,
+    not_false_eq_true, zero_pow, sub_zero]
+  ring
 
 /-- **How many collocation moments vanish.** If `J(ν) = 0` for all `ν < κ`, then `κ ≤ m`, and
 `κ ≤ m - 1` when `1` is a collocation parameter. -/

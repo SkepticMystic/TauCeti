@@ -10,7 +10,6 @@ public import Mathlib.Analysis.RCLike.Basic
 import Mathlib.Analysis.Calculus.FDeriv.Partial
 import TauCeti.Analysis.Calculus.ContDiff.ContinuousLinearMap
 import TauCeti.Analysis.Calculus.FDeriv.Interior
-import TauCeti.Analysis.Calculus.FDeriv.Uncurry
 
 /-!
 # Joint smoothness from partial derivatives
@@ -22,9 +21,10 @@ derivative can be given as a vector
 (`IsOpen.contDiffOn_uncurry_succ_of_hasDerivAt_of_hasFDerivAt`). This applies over real or complex
 normed fields and includes `n = ∞`.
 
-Over the reals, `Convex.contDiffOn_uncurry_succ_of_hasDerivAt_of_hasFDerivAt` is the version for a
-scalar variable up to the boundary of a convex set in the product, which need not be a product
-itself.
+Over the reals, `Convex.contDiffOn_uncurry_succ_of_hasFDerivAt` and
+`Convex.contDiffOn_uncurry_succ_of_hasDerivAt_of_hasFDerivAt` are the versions up to the boundary of
+a convex set with nonempty interior in the product, which need not be a product itself. They assume
+that the function is continuous on the set.
 -/
 
 public section
@@ -72,6 +72,31 @@ theorem IsOpen.contDiffOn_uncurry_succ_of_hasDerivAt_of_hasFDerivAt
     (fun t ht x hx ↦ (htime t ht x hx).hasFDerivAt) hspace
     ((ContinuousLinearMap.toSpanSingletonLIE 𝕜 G).contDiff.comp_contDiffOn hg') hDg
 
+/-- **Joint smoothness from two Fréchet partial derivatives, up to the boundary.** Let `S` be a
+convex set with nonempty interior in a product of two normed spaces, and let `g` be jointly
+continuous on `S`. If the partial derivatives of `g` exist at the interior points of `S` and agree
+there with families that are jointly `C^n` on `S`, then `g` is jointly `C^(n+1)` on `S`. The set `S`
+need be neither open nor a product. -/
+theorem Convex.contDiffOn_uncurry_succ_of_hasFDerivAt
+    {E₁ E₂ G : Type*} [NormedAddCommGroup E₁] [NormedSpace ℝ E₁] [NormedAddCommGroup E₂]
+    [NormedSpace ℝ E₂] [NormedAddCommGroup G] [NormedSpace ℝ G]
+    {S : Set (E₁ × E₂)} (hS : Convex ℝ S) (hne : (interior S).Nonempty) {n : ℕ∞}
+    {g : E₁ → E₂ → G} {D₁ : E₁ → E₂ → E₁ →L[ℝ] G} {D₂ : E₁ → E₂ → E₂ →L[ℝ] G}
+    (hg : ContinuousOn (uncurry g) S)
+    (h₁ : ∀ p ∈ interior S, HasFDerivAt (g · p.2) (D₁ p.1 p.2) p.1)
+    (h₂ : ∀ p ∈ interior S, HasFDerivAt (g p.1) (D₂ p.1 p.2) p.2)
+    (hD₁ : ContDiffOn ℝ n (uncurry D₁) S) (hD₂ : ContDiffOn ℝ n (uncurry D₂) S) :
+    ContDiffOn ℝ ((n : ℕ∞ω) + 1) (uncurry g) S := by
+  have hD := hD₁.continuousLinearMapCoprod hD₂
+  rw [contDiffOn_succ_iff_hasFDerivWithinAt_of_uniqueDiffOn (uniqueDiffOn_convex hS hne)]
+  refine ⟨by simp, _, hD, fun p hp ↦
+    hS.hasFDerivWithinAt_of_hasFDerivAt_interior hne hg (fun q hq ↦ ?_) hp (hD.continuousOn p hp)⟩
+  have hSq := isOpen_interior.mem_nhds hq
+  have hSq' := mem_interior_iff_mem_nhds.1 hq
+  exact (hasStrictFDerivAt_uncurry_coprod (f₁ := D₁) (f₂ := D₂) (eventually_of_mem hSq h₁)
+    (eventually_of_mem hSq h₂) (hD₁.continuousOn.continuousAt hSq')
+    (hD₂.continuousOn.continuousAt hSq')).hasFDerivAt
+
 /-- **Joint smoothness from partial derivatives, up to the boundary.** Let `S` be a convex set
 with nonempty interior in `ℝ × E`, and let `g` be jointly continuous on `S`. If the scalar and
 Fréchet partial derivatives of `g` exist at the interior points of `S` and agree there with
@@ -84,17 +109,8 @@ theorem Convex.contDiffOn_uncurry_succ_of_hasDerivAt_of_hasFDerivAt
     (htime : ∀ p ∈ interior S, HasDerivAt (g · p.2) (g' p.1 p.2) p.1)
     (hspace : ∀ p ∈ interior S, HasFDerivAt (g p.1) (Dg p.1 p.2) p.2)
     (hg' : ContDiffOn ℝ n (uncurry g') S) (hDg : ContDiffOn ℝ n (uncurry Dg) S) :
-    ContDiffOn ℝ ((n : ℕ∞ω) + 1) (uncurry g) S := by
-  let D (p : ℝ × E) := (ContinuousLinearMap.toSpanSingleton ℝ (g' p.1 p.2)).coprod (Dg p.1 p.2)
-  have hD : ContDiffOn ℝ n D S :=
-    ((ContinuousLinearMap.toSpanSingletonLIE ℝ G).contDiff.comp_contDiffOn
-      hg').continuousLinearMapCoprod hDg
-  have hfd (p : ℝ × E) (hp : p ∈ interior S) : HasFDerivAt (uncurry g) (D p) p := by
-    have hSp := isOpen_interior.mem_nhds hp
-    have hSp' := mem_interior_iff_mem_nhds.1 hp
-    exact (TauCeti.hasStrictFDerivAt_uncurry_of_hasDerivAt_of_hasFDerivAt
-      (eventually_of_mem hSp htime) (eventually_of_mem hSp hspace)
-      (hg'.continuousOn.continuousAt hSp') (hDg.continuousOn.continuousAt hSp')).hasFDerivAt
-  exact (contDiffOn_succ_iff_hasFDerivWithinAt_of_uniqueDiffOn (uniqueDiffOn_convex hS hne)).2
-    ⟨by simp, D, hD, fun p hp ↦
-      hS.hasFDerivWithinAt_of_hasFDerivAt_interior hne hg hfd hp (hD.continuousOn p hp)⟩
+    ContDiffOn ℝ ((n : ℕ∞ω) + 1) (uncurry g) S :=
+  hS.contDiffOn_uncurry_succ_of_hasFDerivAt hne
+    (D₁ := fun t x ↦ ContinuousLinearMap.toSpanSingleton ℝ (g' t x)) hg
+    (fun p hp ↦ (htime p hp).hasFDerivAt) hspace
+    ((ContinuousLinearMap.toSpanSingletonLIE ℝ G).contDiff.comp_contDiffOn hg') hDg

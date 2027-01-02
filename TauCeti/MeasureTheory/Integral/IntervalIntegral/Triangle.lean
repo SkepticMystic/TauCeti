@@ -30,6 +30,8 @@ As a consequence, the second primitive `θ(t) = ∫_t^d (s - t) g(s) ds` of `g` 
 * `intervalIntegral.integral_integral_swap_triangle`: Fubini's theorem on a triangle.
 * `intervalIntegral.intervalIntegrable_integral_triangle`: the inner integral of a double integral
   over a triangle is integrable.
+* `ContinuousOn.integrableOn_smul_comp_snd`: a continuous function `F(v, w)` times an integrable
+  function of `w` is integrable on the square, as these two results require.
 * `TauCeti.integrableOn_Icc_prod_Icc_of_norm_le_mul`: a pairing `Θ (y s) (z t)` bounded by
   `m (y s) ‖z t‖`, with `m ∘ y` integrable and `z` continuous, is integrable on the square, as
   Fubini's theorem on a triangle requires; `TauCeti.integrableOn_Icc_of_norm_le_mul` is the same
@@ -165,6 +167,18 @@ theorem intervalIntegrable_integral_triangle {g : ℝ → ℝ → E} {c d : ℝ}
     rw [integral_of_ge hv.2, ← hset, ← Measure.restrict_restrict measurableSet_Ioi,
       ← MeasureTheory.integral_indicator measurableSet_Ioi]
     simp only [indicator_apply, mem_Ioi, mem_ofPred_eq, Function.uncurry_apply_pair]
+
+/-- Let `F` be continuous on the square whose side is the interval between `c` and `d`, and let `u`
+be integrable between `c` and `d`. Then `(v, w) ↦ F (v, w) • u w` is integrable on the square. -/
+theorem _root_.ContinuousOn.integrableOn_smul_comp_snd {F : ℝ × ℝ → ℝ} {c d : ℝ}
+    (hF : ContinuousOn F (uIcc c d ×ˢ uIcc c d)) {u : ℝ → E}
+    (hu : IntervalIntegrable u volume c d) :
+    IntegrableOn (fun p ↦ F p • u p.2) (uIcc c d ×ˢ uIcc c d) := by
+  have : IsFiniteMeasure (volume.restrict (uIcc c d)) :=
+    isFiniteMeasure_restrict.2 isCompact_uIcc.measure_lt_top.ne
+  refine IntegrableOn.continuousOn_smul ?_ hF (isCompact_uIcc.prod isCompact_uIcc)
+  rw [IntegrableOn, Measure.volume_eq_prod, ← Measure.prod_restrict]
+  exact ((intervalIntegrable_iff' (by finiteness)).1 hu).comp_snd _
 
 end intervalIntegral
 

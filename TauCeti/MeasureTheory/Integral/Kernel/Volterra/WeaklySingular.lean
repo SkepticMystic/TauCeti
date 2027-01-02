@@ -131,14 +131,6 @@ theorem continuousOn_integral_sub_rpow_smul (hα : α < 1) {F : ℝ → ℝ → 
 
 /-! ### The equation with a contractive kernel -/
 
-/-- The slice `s ↦ H(t, s)` of a kernel continuous on the triangle is continuous on `[0, t]`. -/
-private theorem continuousOn_slice {F : Type*} [TopologicalSpace F] {H : ℝ → ℝ → F}
-    (hH : ContinuousOn (Function.uncurry H) (volterraTriangle T)) {t : ℝ} (ht : t ∈ Icc 0 T) :
-    ContinuousOn (H t) (uIcc 0 t) := by
-  rw [uIcc_of_le ht.1]
-  exact hH.comp (f := fun s ↦ (t, s)) (by fun_prop) fun s hs ↦
-    mem_volterraTriangle.2 ⟨hs.1, hs.2, ht.2⟩
-
 /-- The integral operators with a weakly singular kernel are Lipschitz in the sup norm, with the
 integral of the norm of the kernel as constant. -/
 private theorem dist_integral_sub_rpow_smul_le (hα : α < 1) {t : ℝ} (ht : 0 ≤ t)
@@ -186,7 +178,7 @@ private theorem existsUnique_of_integral_norm_le_half [CompleteSpace E] (hT : 0 
     refine ⟨NNReal.half_lt_self one_ne_zero, .of_dist_le_mul fun z w ↦ ?_⟩
     refine (ContinuousMap.dist_le (by positivity)).2 fun ⟨t, ht⟩ ↦ ?_
     rw [hΦapply, hΦapply, dist_add_left]
-    exact (dist_integral_sub_rpow_smul_le hα ht.1 (continuousOn_slice hH ht)
+    exact (dist_integral_sub_rpow_smul_le hα ht.1 (hH.uncurry_left_volterraTriangle ht)
       z.continuous.Icc_extend' w.continuous.Icc_extend' fun s ↦
         ContinuousMap.dist_apply_le_dist _).trans
       (mul_le_mul_of_nonneg_right (hbound t ht) dist_nonneg)
@@ -229,7 +221,7 @@ private theorem exists_integral_norm_exp_smul_le_half (hα : α < 1) {K : ℝ �
     intervalIntegrable_sub_rpow (by linarith) 0 t
   have hexp : Continuous fun s ↦ Real.exp (-(L * (t - s))) := by fun_prop
   have hcont : ContinuousOn (fun s ↦ ‖Real.exp (-(L * (t - s))) • K t s‖) (uIcc 0 t) :=
-    (hexp.continuousOn.smul (continuousOn_slice hK ht)).norm
+    (hexp.continuousOn.smul (hK.uncurry_left_volterraTriangle ht)).norm
   calc ∫ s in 0..t, (t - s) ^ (-α) * ‖Real.exp (-(L * (t - s))) • K t s‖
       ≤ ∫ s in 0..t, (t - s) ^ (-α) * Real.exp (-(L * (t - s))) * max M 0 := by
         refine intervalIntegral.integral_mono_on ht.1 (hk.mul_continuousOn hcont)
@@ -343,24 +335,6 @@ theorem volterra_weaklySingular_exists_norm_sub_zero_le_rpow (hα : α < 1) {F :
     ring
 
 /-! ### The resolvent kernel -/
-
-/-- For `(t, s)` in the triangle and `τ ∈ [0, 1]`, the point `(t, s + (t - s) τ)` is in the
-triangle. -/
-private theorem mem_volterraTriangle_fst_add {p : ℝ × ℝ} (hp : p ∈ volterraTriangle T) {τ : ℝ}
-    (hτ : τ ∈ Icc (0 : ℝ) 1) : (p.1, p.2 + (p.1 - p.2) * τ) ∈ volterraTriangle T := by
-  obtain ⟨h0, hst, htT⟩ := mem_volterraTriangle.1 hp
-  have h1 := mul_nonneg (sub_nonneg.2 hst) hτ.1
-  have h2 := mul_le_of_le_one_right (sub_nonneg.2 hst) hτ.2
-  exact mem_volterraTriangle.2 ⟨by linarith, by linarith, htT⟩
-
-/-- For `(t, s)` in the triangle and `τ ∈ [0, 1]`, the point `(s + (t - s) τ, s)` is in the
-triangle. -/
-private theorem mem_volterraTriangle_add_snd {p : ℝ × ℝ} (hp : p ∈ volterraTriangle T) {τ : ℝ}
-    (hτ : τ ∈ Icc (0 : ℝ) 1) : (p.2 + (p.1 - p.2) * τ, p.2) ∈ volterraTriangle T := by
-  obtain ⟨h0, hst, htT⟩ := mem_volterraTriangle.1 hp
-  have h1 := mul_nonneg (sub_nonneg.2 hst) hτ.1
-  have h2 := mul_le_of_le_one_right (sub_nonneg.2 hst) hτ.2
-  exact mem_volterraTriangle.2 ⟨h0, by linarith, by linarith⟩
 
 /-- For `K` continuous on the triangle and `(t, s)` in it, `τ ↦ K(t, s + (t - s) τ)` is continuous
 on `[0, 1]`. -/

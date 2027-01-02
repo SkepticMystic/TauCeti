@@ -65,9 +65,10 @@ approximate product.
 * `Finset.l1Norm_prod_X_sub_C_sub_prod_X_sub_C_lt_one_div_four`,
   `Finset.norm_coeff_prod_X_sub_C_sub_prod_X_sub_C_lt_one_div_four`: the perturbation is
   below `1 / 4` once `4 h (2 + M) ^ (h - 1) δ < 1`.
-* `Polynomial.norm_coeff_mul_pow_le_of_norm_eval_mul_le`: the `k`-th coefficient times `‖h‖ ^ k`
-  is at most `∑ᵢ ‖[X^k] ℓᵢ‖` times a bound for the values at the points `h vᵢ`, where `ℓᵢ` are the
-  Lagrange basis polynomials of the nodes `v`.
+* `Polynomial.norm_coeff_mul_pow_le_of_norm_eval_mul_le`: for a polynomial of degree less than the
+  number of distinct nodes `vᵢ`, the `k`-th coefficient times `‖h‖ ^ k` is at most `∑ᵢ ‖[X^k] ℓᵢ‖`
+  times a bound for the values at the points `h vᵢ`, where `ℓᵢ` are the Lagrange basis polynomials
+  of the nodes.
 * `Polynomial.eq_of_norm_coeff_sub_add_norm_coeff_sub_lt_one`: two integer polynomials whose
   coefficients are within a combined distance `< 1` of those of a common polynomial are equal.
 * `Finset.eq_of_map_eq_prod_X_sub_C_of_norm_coeff_sub_le`: an integer polynomial
@@ -157,12 +158,8 @@ theorem norm_coeff_mul_pow_le_of_norm_eval_mul_le {K ι : Type*} [NormedField K]
     (hp : p.degree < s.card) {h : K} {ε : ℝ}
     (hε : ∀ i ∈ s, ‖p.eval (h * v i)‖ ≤ ε) (k : ℕ) :
     ‖p.coeff k‖ * ‖h‖ ^ k ≤ (∑ i ∈ s, ‖(Lagrange.basis s v i).coeff k‖) * ε := by
-  have hdeg : (p.comp (C h * X)).degree < s.card := by
-    rcases eq_or_ne h 0 with rfl | hh
-    · rcases s.eq_empty_or_nonempty with rfl | hs
-      · simp_all
-      · simpa using degree_C_le.trans_lt (by exact_mod_cast hs.card_pos)
-    · rwa [degree_comp (by rw [degree_C_mul_X hh]; exact one_pos), degree_C_mul_X hh, mul_one]
+  have hdeg : (p.comp (C h * X)).degree < s.card := (degree_lt_iff_coeff_zero _ _).2 fun m hm ↦ by
+    rw [comp_C_mul_X_coeff, (degree_lt_iff_coeff_zero _ _).1 hp m hm, zero_mul]
   rw [← norm_pow, ← norm_mul, ← comp_C_mul_X_coeff, ← Lagrange.sum_coeff_basis_mul_eval hv hdeg,
     Finset.sum_mul]
   refine norm_sum_le_of_le s fun i hi ↦ (norm_mul_le _ _).trans ?_

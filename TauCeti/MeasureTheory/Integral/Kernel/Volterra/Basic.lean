@@ -61,8 +61,8 @@ a continuous extension of this derivative to the triangle.
   equation satisfies the second.
 * `TauCeti.volterra_resolvent_solution`: the function `g + ∫₀ R(·, s) g(s) ds` is continuous and
   solves the Volterra equation.
-* `ContinuousOn.intervalIntegrable_integral_volterra_mul`: the Volterra integral of an integrable
-  function is integrable.
+* `ContinuousOn.intervalIntegrable_integral_volterra_mul`: for continuous `K` on `D`, the
+  Volterra integral of an integrable function is integrable.
 * `TauCeti.integral_volterra_resolvent_mul_sub_integral`: applying the resolvent to `u - K u`
   gives `K u`, for integrable `u`.
 * `TauCeti.volterra_existsUnique_solution`: unique solvability of the Volterra equation, with

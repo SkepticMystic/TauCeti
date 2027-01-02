@@ -21,11 +21,12 @@ import TauCeti.Order.Fin.Basic
 
 Let `y` solve the Volterra equation `y(t) = g(t) + ∫₀ᵗ K(t, s) y(s) ds` on `[0, T]`, and let `u_h`
 be its collocation solution by polynomials of degree less than `m` on the cells of a mesh of width
-at most `h`. In general `u_h` has order `m` (`TauCeti.exists_volterraCollocation_error_le`). If the
-orthogonality integrals `J(ν)` of the collocation parameters vanish for `ν < κ`, and `K` and `g` are
-of class `C^(m + κ)`, then the iterated collocation solution `U(t) = g(t) + ∫₀ᵗ K(t, s) u_h(s) ds`
-has order `m + κ` at the mesh points. If `1` is a collocation parameter, then `u_h = U` at the right
-end of each cell, so `u_h` has this order there too.
+at most `h`, for distinct collocation parameters in `[0, 1]`. For `K` and `g` of class `C^m`, `u_h`
+has order `m` (`TauCeti.exists_volterraCollocation_error_le`). If the orthogonality integrals `J(ν)`
+of the collocation parameters vanish for `ν < κ`, and `K` and `g` are of class `C^(m + κ)`, then the
+iterated collocation solution `U(t) = g(t) + ∫₀ᵗ K(t, s) u_h(s) ds` has order `m + κ` at the mesh
+points. If `1` is a collocation parameter, then `u_h = U` at the right end of each cell, so `u_h`
+has this order there too.
 
 For example the `m` Gauss points have `κ = m`, which gives order `2 m` for `U` at the mesh points,
 and the `m` Radau II points have `κ = m - 1` and contain `1`, which gives order `2 m - 1` for `u_h`
@@ -134,7 +135,8 @@ private theorem pow (hW : ∀ i, w i ≤ W) (k : ℕ) :
     exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ hr.1 (hr.2.trans (hW i)) _)
       (pow_nonneg hr.1 n)
 
-/-- Polynomials with bounded coefficients have uniform expansions of every order. -/
+/-- On cells of bounded width, polynomials of bounded degree with bounded coefficients have uniform
+expansions of every order. -/
 private theorem sum_pow (hW : ∀ i, w i ≤ W) (N : ℕ) {c : ι → ℕ → ℝ} {M : ℝ}
     (hc : ∀ i, ∀ k < N, |c i k| ≤ M) :
     HasUniformExpansion w n fun i r ↦ ∑ k ∈ Finset.range N, c i k * r ^ k :=
@@ -184,8 +186,8 @@ private theorem mul (hf : HasUniformExpansion w n f) (hg : HasUniformExpansion w
   · simp only [sub_mul, Finset.sum_mul, mul_assoc]
     ring
 
-/-- A `C^n` function on a compact convex set has uniform expansions along the segments in a fixed
-direction. -/
+/-- A `C^n` function on a compact convex set with unique derivatives has uniform expansions along
+the segments in a fixed direction. -/
 private theorem of_contDiffOn {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {S : Set E}
     {F : E → ℝ} (hF : ContDiffOn ℝ n F S) (hS : IsCompact S) (hconv : Convex ℝ S)
     (huniq : UniqueDiffOn ℝ S) (v : E) {x : ι → E} (hx : ∀ i, x i ∈ S)
@@ -358,10 +360,10 @@ private theorem iterate_eq (hK : ContinuousOn (Function.uncurry K) (volterraTria
   rw [intervalIntegral.integral_finsetSum fun k _ ↦ hint k]
   simp only [intervalIntegral.integral_const_mul]
 
-/-- One step of the bootstrap for the cell polynomials. Suppose that the coefficients `α_k` of `p`
-satisfy `|α_k| w^(k - j) ≤ M`, with truncated subtraction, uniformly over all cells. The iterated
-solution then has a uniform expansion of order `j + 1`, since `|α_k ∫ₐᵃ⁺ʳ K (v - a)^k dv|` is
-`O(r^(j + 1))` for `k > j`. -/
+/-- One step of the bootstrap for the cell polynomials. Let `K` and `g` be of class `C^n` with
+`j + 1 ≤ n`, and suppose that the coefficients `α_k` of `p` satisfy `|α_k| w^(k - j) ≤ M`, with
+truncated subtraction, uniformly over all cells. The iterated solution then has a uniform expansion
+of order `j + 1`, since `|α_k ∫ₐᵃ⁺ʳ K (v - a)^k dv|` is `O(r^(j + 1))` for `k > j`. -/
 private theorem hasUniformExpansion_iterate_succ {j : ℕ} (hjn : j + 1 ≤ n)
     (hK : ContDiffOn ℝ n (Function.uncurry K) (volterraTriangle T))
     (hg : ContDiffOn ℝ n g (Icc 0 T)) (hT : 0 < T) {M : ℝ}
@@ -389,7 +391,7 @@ private theorem hasUniformExpansion_iterate_succ {j : ℕ} (hjn : j + 1 ≤ n)
           mul_le_mul_of_nonneg_right (hM x k) (mul_nonneg hB0 (pow_nonneg hr.1 _))
       _ = M * B * r ^ (j + 1) := (mul_assoc _ _ _).symm
 
-/-- Values `O(ε)` at the collocation points of a cell of width `w` bound the coefficients of a
+/-- For distinct parameters, values `O(ε)` at the points `w c_j` bound the coefficients of a
 polynomial of degree less than `m`, scaled by powers of `w`, by a multiple of `ε`. -/
 private theorem exists_abs_coeff_mul_pow_le (hc : Function.Injective c) :
     ∃ A ≥ (0 : ℝ), ∀ {q : ℝ[X]}, q.natDegree < m → ∀ {w ε : ℝ}, 0 ≤ w → 0 ≤ ε →
@@ -456,8 +458,9 @@ private theorem exists_abs_coeff_mul_pow_sub_le_succ (hc : Function.Injective c)
     have h1 : 1 ≤ max 1 T ^ (j + 1) := one_le_pow₀ (le_max_left 1 T)
     nlinarith [mul_nonneg hA0 hM0]
 
-/-- **Bounds for the cell polynomials.** The coefficients of the cell polynomials, in the coordinate
-`r = s - a`, are bounded uniformly over all cells, however narrow. -/
+/-- **Bounds for the cell polynomials.** For distinct parameters in `[0, 1]` and `K` and `g` of
+class `C^n`, `n ≥ m`, the coefficients of the cell polynomials, in the coordinate `r = s - a`, are
+bounded uniformly over all cells, however narrow. -/
 private theorem exists_abs_coeff_le (hc : Function.Injective c) (hc01 : ∀ j, c j ∈ Icc (0 : ℝ) 1)
     (hmn : m ≤ n) (hK : ContDiffOn ℝ n (Function.uncurry K) (volterraTriangle T))
     (hg : ContDiffOn ℝ n g (Icc 0 T)) (hT : 0 < T) :
@@ -480,9 +483,10 @@ private theorem exists_abs_coeff_le (hc : Function.Injective c) (hc01 : ∀ j, c
   · simpa [Nat.sub_eq_zero_of_le hk.le] using (hM x k).trans (le_max_left M 0)
   · simp [coeff_eq_zero_of_natDegree_lt (x.natDegree_lt.trans_le hk)]
 
-/-- **The estimate on one cell.** Let `J(ν) = 0` for `ν < κ`, let `g`, `K` and `R` be of class
-`C^(m + κ)`. The integral of `R(τ, s) (p(s) - U(s))` over a cell, with `U` the iterated solution, is
-at most `M w^(m + κ + 1)`, uniformly over all cells. -/
+/-- **The estimate on one cell.** Let the parameters be distinct and lie in `[0, 1]`, with
+`J(ν) = 0` for `ν < κ`, and let `g`, `K` and `R` be of class `C^(m + κ)`. The integral of
+`R(τ, s) (p(s) - U(s))` over a cell, with `U` the iterated solution, is at most `M w^(m + κ + 1)`,
+uniformly over all cells. -/
 private theorem exists_abs_integral_le {κ : ℕ} (hc : Function.Injective c)
     (hc01 : ∀ j, c j ∈ Icc (0 : ℝ) 1) (hJ : ∀ ν < κ, collocationMoment c ν = 0)
     (hK : ContDiffOn ℝ (m + κ : ℕ) (Function.uncurry K) (volterraTriangle T))
